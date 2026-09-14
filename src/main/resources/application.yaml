@@ -1,0 +1,105 @@
+server:
+  port: ${SERVER_PORT:8080}                              # PUBLIC connector — the only port clients use
+  internal-port: ${SERVER_INTERNAL_PORT:8081}            # INTERNAL connector — /internal/** lives here only
+  internal-address: ${SERVER_INTERNAL_ADDRESS:127.0.0.1} # bind internal connector to loopback (off-host = unreachable)
+
+spring:
+  servlet:
+    multipart:
+      max-file-size: ${CSV_MAX_UPLOAD_SIZE:2MB}      # bound multipart -> 413 on oversize
+      max-request-size: ${CSV_MAX_UPLOAD_SIZE:2MB}
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+  application:
+    name: studentfinancetrackerbackend
+  datasource:
+    url: jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}?sslmode=${DB_SSL_MODE}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: ${JPA_SHOW_SQL:false}                  # off by default; set JPA_SHOW_SQL=true for local debugging
+    open-in-view: false
+  flyway:
+    enabled: true
+
+app:
+  http:
+    max-request-body-size: ${MAX_REQUEST_BODY_SIZE:64KB}   # cap on non-multipart request bodies (RequestSizeLimitFilter)
+    multipart-paths: ${MULTIPART_PATHS:/csv/import}        # the only paths that accept multipart bodies, comma-separated (RequestSizeLimitFilter)
+
+services:
+  http:
+    connect-timeout: ${SERVICES_HTTP_CONNECT_TIMEOUT:3s}
+    read-timeout: ${SERVICES_HTTP_READ_TIMEOUT:5s}
+  internal-base-url: ${INTERNAL_BASE_URL:http://127.0.0.1:${server.internal-port}}
+  system:
+    base-url: ${SYSTEM_BASE_URL:${services.internal-base-url}}
+  admin:
+    base-url: ${ADMIN_BASE_URL:${services.internal-base-url}}
+  transaction:
+    base-url: ${TRANSACTION_BASE_URL:${services.internal-base-url}}
+  analytics:
+    base-url: ${ANALYTICS_BASE_URL:${services.internal-base-url}}
+  worksheet:
+    base-url: ${WORKSHEET_BASE_URL:${services.internal-base-url}}
+  user:
+    base-url: ${USER_BASE_URL:${services.internal-base-url}}
+  csv:
+    base-url: ${CSV_BASE_URL:${services.internal-base-url}}
+
+security:
+  jwt:
+    secret: ${JWT_SECRET}
+    expiry-millis: ${JWT_EXPIRY_MILLIS:3600000}
+  service-token: ${SERVICE_TOKEN}
+  rate-limit:
+    global:                                                            # per IP, all /auth/**
+      capacity: ${RATE_LIMIT_GLOBAL_CAPACITY:20}
+      refill-tokens: ${RATE_LIMIT_GLOBAL_REFILL_TOKENS:1}
+      refill-period: ${RATE_LIMIT_GLOBAL_REFILL_PERIOD:2s}
+    user-login:                                                        # per (username, IP)
+      capacity: ${RATE_LIMIT_USER_LOGIN_CAPACITY:6}
+      refill-tokens: ${RATE_LIMIT_USER_LOGIN_REFILL_TOKENS:1}
+      refill-period: ${RATE_LIMIT_USER_LOGIN_REFILL_PERIOD:1s}
+    admin-login:                                                       # per (username, IP) — tighter
+      capacity: ${RATE_LIMIT_ADMIN_LOGIN_CAPACITY:3}
+      refill-tokens: ${RATE_LIMIT_ADMIN_LOGIN_REFILL_TOKENS:1}
+      refill-period: ${RATE_LIMIT_ADMIN_LOGIN_REFILL_PERIOD:5s}
+    register:                                                          # per IP
+      capacity: ${RATE_LIMIT_REGISTER_CAPACITY:3}
+      refill-tokens: ${RATE_LIMIT_REGISTER_REFILL_TOKENS:1}
+      refill-period: ${RATE_LIMIT_REGISTER_REFILL_PERIOD:1m}
+    account-delete:                                                    # per user id
+      capacity: ${RATE_LIMIT_ACCOUNT_DELETE_CAPACITY:5}
+      refill-tokens: ${RATE_LIMIT_ACCOUNT_DELETE_REFILL_TOKENS:1}
+      refill-period: ${RATE_LIMIT_ACCOUNT_DELETE_REFILL_PERIOD:1m}
+    user-login-lockout:                                                # per username, across all IPs
+      failure-threshold: ${LOCKOUT_USER_LOGIN_FAILURE_THRESHOLD:50}
+      per-source-cap: ${LOCKOUT_USER_LOGIN_PER_SOURCE_CAP:5}
+      window: ${LOCKOUT_USER_LOGIN_WINDOW:15m}
+      cooldown: ${LOCKOUT_USER_LOGIN_COOLDOWN:15m}
+    admin-login-lockout:                                               # per username, across all IPs — tighter
+      failure-threshold: ${LOCKOUT_ADMIN_LOGIN_FAILURE_THRESHOLD:20}
+      per-source-cap: ${LOCKOUT_ADMIN_LOGIN_PER_SOURCE_CAP:5}
+      window: ${LOCKOUT_ADMIN_LOGIN_WINDOW:15m}
+      cooldown: ${LOCKOUT_ADMIN_LOGIN_COOLDOWN:15m}
+
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:false}
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:false}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health                                # only /actuator/health is served over HTTP; SecurityConfig denies the rest of /actuator/**
+  endpoint:
+    health:
+      show-details: never                              # the probe answer is the overall status and nothing else
+      show-components: never

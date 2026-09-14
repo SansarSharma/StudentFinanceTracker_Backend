@@ -1,0 +1,18 @@
+# Keep the build context to what the image build needs (mvnw, .mvn, pom.xml and src/main) and keep
+# anything that could hold a secret out of it.
+
+.git
+.gitignore
+.gitattributes
+.idea
+.vscode
+*.iml
+target
+AI
+*.md
+.env
+.env.*
+mvnw.cmd
+src/test
+sdsdsdsd
+.dockerignore
